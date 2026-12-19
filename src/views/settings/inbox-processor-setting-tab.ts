@@ -2,7 +2,7 @@ import { App, Notice, PluginSettingTab, Setting } from 'obsidian';
 import type InboxProcessorPlugin from '../../main';
 import type { AIProviderType } from '../../adapters/llm/base-provider';
 import { AI_PROVIDERS } from '../../adapters/llm/base-provider';
-import { getModelsByProvider } from '../../core/domain/constants/model-configs';
+import { getModelsByProvider, resolveModel } from '../../core/domain/constants/model-configs';
 
 export class InboxProcessorSettingTab extends PluginSettingTab {
   plugin: InboxProcessorPlugin;
@@ -184,7 +184,8 @@ export class InboxProcessorSettingTab extends PluginSettingTab {
             const cost = `$${model.inputCostPer1M}/$${model.outputCostPer1M} per 1M tokens`;
             dropdown.addOption(model.id, `${model.displayName} (${cost})`);
           }
-          dropdown.setValue(ai.model).onChange(async (value) => {
+          const selected = resolveModel(ai.provider, ai.model) === ai.model ? ai.model : '';
+          dropdown.setValue(selected).onChange(async (value) => {
             ai.model = value;
             await this.plugin.saveSettings();
           });

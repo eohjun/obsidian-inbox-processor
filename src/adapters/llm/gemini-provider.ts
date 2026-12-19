@@ -33,7 +33,7 @@ export class GeminiProvider extends BaseProvider {
     options?: AIRequestOptions,
   ): Promise<AIProviderResponse> {
     try {
-      const model = options?.model || this.config.defaultModel;
+      const model = this.resolveModel(options?.model);
       const body = buildGeminiBody(messages, model, {
         maxTokens: options?.maxTokens,
         temperature: options?.temperature,

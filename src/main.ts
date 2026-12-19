@@ -13,7 +13,7 @@ import { InboxProcessorView, VIEW_TYPE_INBOX } from './views/inbox-view';
 import { InboxProcessorSettingTab } from './views/settings/inbox-processor-setting-tab';
 
 export default class InboxProcessorPlugin extends Plugin {
-  settings!: InboxProcessorSettings;
+  declare settings: InboxProcessorSettings;
   repository!: IInboxRepository;
   classifier!: IFolderClassifier;
   auditLogger!: IAuditLogger;
@@ -63,7 +63,11 @@ export default class InboxProcessorPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
     // Ensure nested ai object has all defaults
-    this.settings.ai = Object.assign({}, DEFAULT_SETTINGS.ai, this.settings.ai);
+    this.settings.ai = {
+      ...DEFAULT_SETTINGS.ai,
+      ...this.settings.ai,
+      apiKeys: { ...this.settings.ai?.apiKeys },
+    };
   }
 
   async saveSettings(): Promise<void> {

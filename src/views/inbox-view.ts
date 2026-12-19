@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf, Notice, setIcon, debounce } from 'obsidian';
+import { ItemView, WorkspaceLeaf, Notice, setIcon, debounce, normalizePath, TFolder, type TAbstractFile } from 'obsidian';
 import type InboxProcessorPlugin from '../main';
 import type { InboxNote } from '../core/domain/entities/inbox-note';
 import { ScanInboxUseCase } from '../core/application/use-cases/scan-inbox';
@@ -17,6 +17,7 @@ export class InboxProcessorView extends ItemView {
   private notes: InboxNote[] = [];
   private selectedPaths: Set<string> = new Set();
   private isLoading = false;
+  private readonly debouncedRefresh = debounce(() => this.refresh(), 1000, true);
 
   constructor(leaf: WorkspaceLeaf, plugin: InboxProcessorPlugin) {
     super(leaf);
@@ -36,17 +37,24 @@ export class InboxProcessorView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
-    // Listen to vault events for auto-refresh
-    const debouncedRefresh = debounce(() => this.refresh(), 1000, true);
+    // Folder changes affect recommendations even outside the inbox.
+    const onChange = (file: TAbstractFile, oldPath?: string) => {
+      const prefix = normalizePath(this.plugin.settings.inboxFolder) + '/';
+      const inInbox = (path: string) => path.startsWith(prefix) && /\.md$/i.test(path);
+      if (file instanceof TFolder || inInbox(file.path) || (oldPath && inInbox(oldPath))) {
+        return this.debouncedRefresh();
+      }
+    };
 
-    this.registerEvent(this.app.vault.on('create', debouncedRefresh));
-    this.registerEvent(this.app.vault.on('delete', debouncedRefresh));
-    this.registerEvent(this.app.vault.on('rename', debouncedRefresh));
+    this.registerEvent(this.app.vault.on('create', onChange));
+    this.registerEvent(this.app.vault.on('delete', onChange));
+    this.registerEvent(this.app.vault.on('rename', onChange));
 
     await this.refresh();
   }
 
   async onClose(): Promise<void> {
+    this.debouncedRefresh.cancel();
     this.notes = [];
     this.selectedPaths.clear();
     this.isLoading = false;
@@ -54,6 +62,8 @@ export class InboxProcessorView extends ItemView {
 
   private async refresh(): Promise<void> {
     if (this.isLoading) return;
+    // An explicit refresh after a move supersedes the pending rename event.
+    this.debouncedRefresh.cancel();
     this.isLoading = true;
 
     try {

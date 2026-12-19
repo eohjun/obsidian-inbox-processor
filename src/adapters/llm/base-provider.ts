@@ -1,5 +1,7 @@
+import { AI_PROVIDERS as shared, resolveModel, type AIProviderConfig } from '../../core/domain/constants/model-configs';
 import { requestUrl, RequestUrlParam } from 'obsidian';
 
+export type { AIProviderConfig };
 export type AIProviderType = 'claude' | 'openai' | 'gemini';
 
 export interface AIMessage {
@@ -21,14 +23,6 @@ export interface AIProviderResponse {
   errorCode?: string;
 }
 
-export interface AIProviderConfig {
-  id: AIProviderType;
-  name: string;
-  displayName: string;
-  defaultModel: string;
-  endpoint: string;
-}
-
 export interface AIProvider {
   readonly id: AIProviderType;
   readonly name: string;
@@ -41,28 +35,11 @@ export interface AIProvider {
   ): Promise<AIProviderResponse>;
 }
 
+// Only expose providers with an installed classifier adapter.
 export const AI_PROVIDERS: Record<AIProviderType, AIProviderConfig> = {
-  claude: {
-    id: 'claude',
-    name: 'Anthropic Claude',
-    displayName: 'Claude',
-    defaultModel: 'claude-sonnet-4-6',
-    endpoint: 'https://api.anthropic.com/v1',
-  },
-  gemini: {
-    id: 'gemini',
-    name: 'Google Gemini',
-    displayName: 'Gemini',
-    defaultModel: 'gemini-3.1-flash-lite-preview',
-    endpoint: 'https://generativelanguage.googleapis.com/v1beta',
-  },
-  openai: {
-    id: 'openai',
-    name: 'OpenAI',
-    displayName: 'OpenAI',
-    defaultModel: 'gpt-5.4-nano',
-    endpoint: 'https://api.openai.com/v1',
-  },
+  claude: shared.claude,
+  gemini: shared.gemini,
+  openai: shared.openai,
 };
 
 export abstract class BaseProvider implements AIProvider {
@@ -73,13 +50,13 @@ export abstract class BaseProvider implements AIProvider {
     return AI_PROVIDERS[this.id];
   }
 
+  protected resolveModel(model?: string): string {
+    return resolveModel(this.id, model);
+  }
+
   protected async makeRequest<T>(options: RequestUrlParam): Promise<T> {
-    try {
-      const response = await requestUrl(options);
-      return response.json as T;
-    } catch (error) {
-      throw this.normalizeError(error);
-    }
+    const response = await requestUrl(options);
+    return response.json as T;
   }
 
   protected handleError(error: unknown): AIProviderResponse {

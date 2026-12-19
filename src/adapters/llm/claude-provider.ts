@@ -12,7 +12,7 @@ import {
   AIProviderResponse,
   AIProviderType,
 } from './base-provider';
-import { buildAnthropicBody, parseAnthropicResponse } from 'obsidian-llm-shared';
+import { buildAnthropicBody, getAnthropicHeaders, parseAnthropicResponse } from 'obsidian-llm-shared';
 
 export class ClaudeProvider extends BaseProvider {
   readonly id: AIProviderType = 'claude';
@@ -23,10 +23,7 @@ export class ClaudeProvider extends BaseProvider {
       const json = await this.makeRequest<{ data?: unknown[] }>({
         url: `${this.config.endpoint}/models`,
         method: 'GET',
-        headers: {
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-        },
+        headers: getAnthropicHeaders(apiKey),
       });
       return Array.isArray(json?.data);
     } catch {
@@ -40,7 +37,7 @@ export class ClaudeProvider extends BaseProvider {
     options?: AIRequestOptions,
   ): Promise<AIProviderResponse> {
     try {
-      const model = options?.model || this.config.defaultModel;
+      const model = this.resolveModel(options?.model);
       const body = buildAnthropicBody(messages, model, {
         maxTokens: options?.maxTokens,
         temperature: options?.temperature,
@@ -49,11 +46,7 @@ export class ClaudeProvider extends BaseProvider {
       const json = await this.makeRequest<Record<string, unknown>>({
         url: `${this.config.endpoint}/messages`,
         method: 'POST',
-        headers: {
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-          'Content-Type': 'application/json',
-        },
+        headers: getAnthropicHeaders(apiKey),
         body: JSON.stringify(body),
       });
 
