@@ -177,7 +177,7 @@ export class InboxProcessorSettingTab extends PluginSettingTab {
     if (providerModels.length > 0) {
       new Setting(containerEl)
         .setName('Model')
-        .setDesc('Select the model to use (leave empty for provider default)')
+        .setDesc('Select the model to use (leave empty for the Inbox default)')
         .addDropdown((dropdown) => {
           dropdown.addOption('', `Default (${AI_PROVIDERS[ai.provider].defaultModel})`);
           for (const model of providerModels) {
