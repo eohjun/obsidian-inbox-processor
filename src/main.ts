@@ -1,3 +1,4 @@
+import { migrateModelId } from 'obsidian-llm-shared';
 import { Plugin } from 'obsidian';
 import type { InboxProcessorSettings } from './types';
 import { DEFAULT_SETTINGS } from './types';
@@ -61,7 +62,16 @@ export default class InboxProcessorPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const loaded = await this.loadData();
+    if (loaded?.ai?.model) {
+      const provider = loaded.ai.provider ?? DEFAULT_SETTINGS.ai.provider;
+      const model = migrateModelId(provider, loaded.ai.model);
+      if (model !== loaded.ai.model) {
+        loaded.ai.model = model;
+        await this.saveData(loaded);
+      }
+    }
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
     // Ensure nested ai object has all defaults
     this.settings.ai = {
       ...DEFAULT_SETTINGS.ai,

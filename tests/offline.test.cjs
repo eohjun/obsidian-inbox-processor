@@ -57,7 +57,7 @@ test('classification uses shared defaults and preserves matching saved models', 
     assert.equal(result.content, 'ok');
     const body = JSON.parse(calls.at(-1).body);
     assert.equal(body.system, 'classify');
-    assert.equal(body.model, model === 'claude-sonnet-4-6' ? model : shared.AI_PROVIDERS.claude.defaultModel);
+    assert.equal(body.model, model === 'claude-sonnet-4-6' ? 'claude-sonnet-5-5' : model || 'claude-haiku-5-5');
   }
 });
 
@@ -67,4 +67,35 @@ test('HTTP errors retain their category after a failed request', async () => {
   });
   const service = new AIService({ provider: 'openai', apiKeys: { openai: 'fixture' } });
   assert.equal((await service.simpleGenerate('hello')).errorCode, 'RATE_LIMIT');
+});
+
+test('persist only mapped selections and reject blocked Gemini classification', async () => {
+  const calls = [];
+  const { default: Plugin } = load('src/main.ts', {
+    Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {}, FuzzySuggestModal: class {},
+    requestUrl: async req => {
+      calls.push(req);
+      return { json: { models: [], candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'partial' }] } }] } };
+    },
+  });
+  let saved = { ai: { provider: 'gemini', model: 'gemini-2.5-pro', apiKeys: { gemini: 'fixture' } }, other: 42 };
+  const plugin = new Plugin();
+  let writes = 0;
+  plugin.loadData = async () => structuredClone(saved);
+  plugin.saveData = async data => { saved = structuredClone(data); writes++; };
+  await plugin.loadSettings();
+  await plugin.loadSettings();
+  assert.equal(writes, 1);
+  assert.equal(saved.other, 42);
+  assert.equal(saved.ai.model, 'gemini-helium');
+  plugin.initializeClassifier();
+  assert.ok(await plugin.aiService.testCurrentApiKey());
+  const result = await plugin.aiService.simpleGenerate('hello');
+  assert.equal(result.success, false);
+  assert.equal(result.content, '');
+  assert.equal(calls.length, 2);
+  for (const req of calls) {
+    assert.equal(req.headers['x-goog-api-key'], 'fixture');
+    assert.ok(!req.url.includes('fixture'));
+  }
 });

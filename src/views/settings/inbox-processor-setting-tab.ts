@@ -181,10 +181,13 @@ export class InboxProcessorSettingTab extends PluginSettingTab {
         .addDropdown((dropdown) => {
           dropdown.addOption('', `Default (${AI_PROVIDERS[ai.provider].defaultModel})`);
           for (const model of providerModels) {
-            const cost = `$${model.inputCostPer1M}/$${model.outputCostPer1M} per 1M tokens`;
+            const cost = `$${model.inputCostPer1M}/$${model.outputCostPer1M} per 1M input/output tokens`;
             dropdown.addOption(model.id, `${model.displayName} (${cost})`);
           }
-          const selected = resolveModel(ai.provider, ai.model) === ai.model ? ai.model : '';
+          const selected = ai.model ? resolveModel(ai.provider, ai.model) : '';
+          if (selected && !providerModels.some(model => model.id === selected)) {
+            dropdown.addOption(selected, `${selected} (custom, price unknown)`);
+          }
           dropdown.setValue(selected).onChange(async (value) => {
             ai.model = value;
             await this.plugin.saveSettings();
